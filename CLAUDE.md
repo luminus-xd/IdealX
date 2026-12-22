@@ -44,7 +44,7 @@ cargo run
 
 ### Core Framework Stack
 - **Discord Integration**: Serenity framework with Poise command system
-- **AI Integration**: Anthropic Claude API (claude-opus-5-5)
+- **AI Integration**: Anthropic Claude API (claude-opus-5-6)
 - **Async Runtime**: Tokio
 - **Hosting**: Railway platform
 

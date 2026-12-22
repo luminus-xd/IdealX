@@ -208,8 +208,9 @@ pub async fn get_claude_reply(
     artifacts: Option<&ArtifactStore>,
 ) -> Result<ClaudeReply, ClaudeError> {
     const URL: &str = "https://api.anthropic.com/v1/messages";
-    const CLAUDE_MODEL: &str = "claude-opus-5-5";
+    const CLAUDE_MODEL: &str = "claude-opus-5-6";
     const MAX_ITERATIONS: u8 = 6;
+    const MAX_SCHEMA_RETRIES: u8 = 1;
     // HTMLはツール入力として出力トークンを消費するので、アーティファクト有効時は上限を広げる
     let max_tokens: u32 = if artifacts.is_some() { 16_000 } else { 4_096 };
 
@@ -241,6 +242,7 @@ pub async fn get_claude_reply(
     );
 
     let mut created_artifacts = Vec::new();
+    let mut schema_retries = 0;
 
     for iteration in 0..MAX_ITERATIONS {
         let mut request_body = serde_json::json!({
@@ -347,6 +349,19 @@ pub async fn get_claude_reply(
                     "role": "user",
                     "content": tool_results
                 }));
+                continue;
+            }
+            "schema_enforcement_failed" => {
+                // strictツールの入力がスキーマに合わず打ち切られた応答。
+                // 本文もツール呼び出しも不完全なことがあるので、履歴に積まずに捨てて送り直す
+                if schema_retries >= MAX_SCHEMA_RETRIES {
+                    error!("schema_enforcement_failed persisted after retry");
+                    return Err(ClaudeError::ApiError(
+                        "ツール入力がスキーマに合わず、応答を生成できませんでした".to_string(),
+                    ));
+                }
+                schema_retries += 1;
+                info!("Got schema_enforcement_failed, retrying request...");
                 continue;
             }
             other => {
