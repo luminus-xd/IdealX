@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" content="#f6b89e">
+    <title>日程調整を作る</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+    <link rel="stylesheet" href="/assets/chosei.css">
+    <script src="/assets/chosei.js" defer></script>
+  </head>
+  <body>
+    <main id="page">
+      <!-- 月の絵。18個の円だけで描き、月を送ると同じ円が次の絵に組み変わる -->
+      <div class="poster" aria-hidden="true">
+        <p class="poster__month" id="poster-month"></p>
+        <svg class="poster__art" id="art" viewBox="0 -90 600 900" preserveAspectRatio="xMidYMid slice"></svg>
+        <p class="poster__name" id="poster-name"></p>
+      </div>
+
+      <section class="sheet">
+        <h1>行けそうな日に、丸をつける</h1>
+
+        <div class="title">
+          <label for="title">イベント名</label>
+          <input id="title" type="text" maxlength="80" placeholder="なんの集まり？" autocomplete="off" enterkeyhint="done">
+          <p class="title__error" id="title-error" hidden>イベント名を入力してください。</p>
+        </div>
+
+        <div class="calendar">
+          <div class="calendar__bar">
+            <h2 id="month-label" aria-live="polite"></h2>
+            <button class="turn" id="previous" type="button" aria-label="前の月">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg>
+            </button>
+            <button class="turn" id="next" type="button" aria-label="次の月">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg>
+            </button>
+          </div>
+          <table aria-labelledby="month-label">
+            <thead><tr id="weekdays"></tr></thead>
+            <tbody id="days"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="slip" aria-labelledby="slip-label">
+        <div class="slip__head">
+          <h2 id="slip-label" tabindex="-1">候補</h2>
+          <p class="slip__count"><span id="count">0</span><small>/10</small></p>
+        </div>
+
+        <fieldset class="time">
+          <legend>みんな同じ時刻にする</legend>
+          <div class="time__presets" id="presets"></div>
+          <label class="visually-hidden" for="time">すべての候補に付ける時刻</label>
+          <input id="time" type="text" maxlength="20" placeholder="19:30〜 や 夜 など自由に" autocomplete="off" enterkeyhint="done">
+        </fieldset>
+
+        <p class="slip__empty" id="empty">カレンダーの日付を押すと、ここに並びます。曜日を押すと、その月の同じ曜日をまとめて選べます。</p>
+        <ol class="picks" id="picks" role="list"></ol>
+
+        <div class="slip__foot">
+          <p class="slip__message" id="message" role="status"></p>
+          <button class="post" id="post" type="button"><span>投稿する</span></button>
+        </div>
+      </section>
+
+      <!-- 狭い画面で暦を見ている間、下からのぞく候補の紙 -->
+      <button class="peek" id="peek" type="button" hidden>
+        <span id="peek-label">候補</span>
+        <span class="slip__count"><span id="peek-count">0</span><small>/10</small></span>
+      </button>
+    </main>
+
+    <section class="finale" id="finale" aria-labelledby="finale-title" hidden>
+      <div class="finale__body">
+        <div class="finale__name">
+          <svg id="finale-stroke" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1"/></svg>
+          <h2 id="finale-title" tabindex="-1"></h2>
+        </div>
+        <p id="finale-text"></p>
+        <a class="finale__link" id="finale-link" hidden>Discordで見る</a>
+        <button class="finale__link" id="finale-retry" type="button" hidden>もう一度読み込む</button>
+      </div>
+    </section>
+
+    <noscript>このページを使うには、JavaScriptを有効にしてください。</noscript>
+  </body>
+</html>

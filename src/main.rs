@@ -1,9 +1,11 @@
 mod artifact;
+mod chosei;
 mod claude;
 mod overlay;
 
 mod commands {
     pub mod age;
+    pub mod chosei;
     pub mod clear;
     pub mod help;
     pub mod nightlord;
@@ -14,6 +16,7 @@ mod commands {
 }
 
 use artifact::{config::ArtifactConfig, store::ArtifactStore};
+use chosei::store::{DraftStore, DRAFT_TTL};
 use claude::{
     get_claude_reply, get_claude_response, split_message, ContentBlock, MessageContent,
     RequestMessage,
@@ -68,6 +71,8 @@ pub struct Data {
     pub reset_times: ResetTimes,
     pub overlay_hub: Arc<OverlayHub>,
     pub overlay_config: Arc<OverlayConfig>,
+    /// 日程調整の作成ページが使えないなら None
+    pub chosei_drafts: Option<Arc<DraftStore>>,
 }
 
 #[derive(Clone)]
@@ -877,6 +882,14 @@ impl EventHandler for Bot {
     async fn cache_ready(&self, _ctx: Context, _guilds: Vec<GuildId>) {
         info!("cache ready");
     }
+
+    /// 再起動後も操作できる必要があるコンポーネントを処理する。
+    /// スラッシュコマンドと、コレクターで待つコンポーネントはPoise側が扱う。
+    async fn interaction_create(&self, ctx: Context, interaction: serenity::Interaction) {
+        if let serenity::Interaction::Component(component) = interaction {
+            commands::chosei::handle_component(&ctx, &component).await;
+        }
+    }
 }
 
 #[tokio::main]
@@ -994,6 +1007,17 @@ async fn main() -> anyhow::Result<()> {
         }
     );
 
+    let chosei_drafts = chosei::config::public_base_url_from_env()
+        .map(|public_base_url| Arc::new(DraftStore::new(public_base_url, DRAFT_TTL)));
+    info!(
+        "Chosei page is {}",
+        if chosei_drafts.is_some() {
+            "enabled"
+        } else {
+            "disabled"
+        }
+    );
+
     // Bot と Poise Data で共有するリセット時刻マップ
     let reset_times: ResetTimes = Arc::new(RwLock::new(HashMap::new()));
 
@@ -1001,12 +1025,14 @@ async fn main() -> anyhow::Result<()> {
     let reset_times_for_framework = reset_times.clone();
     let overlay_hub_for_framework = overlay_hub.clone();
     let overlay_config_for_framework = overlay_config.clone();
+    let chosei_drafts_for_framework = chosei_drafts.clone();
 
     info!("Setting up Poise framework...");
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
             commands: vec![
                 commands::age::age(),
+                commands::chosei::chosei(),
                 commands::help::help(),
                 commands::nightlord::nightlord(),
                 commands::nightslot::nightslot(),
@@ -1042,6 +1068,7 @@ async fn main() -> anyhow::Result<()> {
                     reset_times: reset_times_for_framework,
                     overlay_hub: overlay_hub_for_framework,
                     overlay_config: overlay_config_for_framework,
+                    chosei_drafts: chosei_drafts_for_framework,
                 })
             })
         })
@@ -1083,8 +1110,14 @@ async fn main() -> anyhow::Result<()> {
 
     info!("Starting Discord client...");
 
-    // オーバーレイかアーティファクトのどちらかが有効なら HTTP サーバーを立てる
-    let http_enabled = overlay_config.enabled || artifact_store.is_some();
+    let chosei_router = chosei_drafts.map(|drafts| {
+        let publisher = chosei::http::DiscordPublisher(client.http.clone());
+        chosei::http::router(drafts, Arc::new(publisher))
+    });
+
+    // HTTP を使う機能がひとつでも有効ならサーバーを立てる
+    let http_enabled =
+        overlay_config.enabled || artifact_store.is_some() || chosei_router.is_some();
     let overlay_listener = if http_enabled {
         Some(tokio::net::TcpListener::bind(overlay_config.listen_addr).await?)
     } else {
@@ -1101,6 +1134,7 @@ async fn main() -> anyhow::Result<()> {
                     listener,
                     overlay_server_hub,
                     artifact_store,
+                    chosei_router,
                     overlay_server_shutdown,
                 )
                 .await

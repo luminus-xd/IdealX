@@ -1,0 +1,818 @@
+/* 色は月ごとに chosei.js が差し替える。ここの値は最初の描画用（1月） */
+:root {
+  --sky: #f6b89e;
+  --sheet: #fbe3d6;
+  --ink: #43101f;
+  --mark: #d6281c;
+  --on-mark: #ffffff;
+  --sunday: #a8102c;
+  --saturday: #1a3fa0;
+
+  --numeral: "Jost", "Futura", "Century Gothic", sans-serif;
+  --text: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+  --swing: cubic-bezier(0.65, 0, 0.12, 1);
+  --settle: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --recolor: 0.9s;
+  --week: clamp(46px, 13.4vw, 66px);
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--sheet);
+  color: var(--ink);
+  font: 500 1rem/1.6 var(--text);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color var(--recolor) ease;
+}
+
+h1,
+h2,
+p,
+ol,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
+/* 横から入ってくる動きで、横スクロールを出さない */
+main {
+  overflow-x: clip;
+}
+
+/* ---- 月の絵 ---- */
+
+.poster {
+  position: relative;
+  height: clamp(180px, 50vw, 380px);
+  overflow: hidden;
+  background: var(--sky);
+  transition: background-color var(--recolor) ease;
+}
+
+.poster__month {
+  position: absolute;
+  top: 50%;
+  left: 20px;
+  translate: 0 -52%;
+  font: 500 clamp(10rem, 45vw, 21rem) / 0.8 var(--numeral);
+  letter-spacing: -0.07em;
+}
+
+.poster__art {
+  position: absolute;
+  top: 0;
+  right: -4vw;
+  width: 64vw;
+  height: 100%;
+  overflow: visible;
+}
+
+.poster__name {
+  display: none;
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  writing-mode: vertical-rl;
+  font-weight: 700;
+  font-size: 1.0625rem;
+  letter-spacing: 0.3em;
+}
+
+/* ---- カレンダー ---- */
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px max(20px, env(safe-area-inset-right)) 36px max(20px, env(safe-area-inset-left));
+}
+
+h1 {
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.title label {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.title input {
+  display: block;
+  width: 100%;
+  padding: 0 0 8px;
+  border: 0;
+  border-bottom: 3px solid currentColor;
+  border-radius: 0;
+  background: none;
+  font-weight: 900;
+  font-size: clamp(2rem, 9vw, 2.75rem);
+  line-height: 1.3;
+  outline-offset: 6px;
+}
+
+.title input::placeholder {
+  color: inherit;
+  opacity: 0.62;
+}
+
+.title input[aria-invalid="true"] {
+  border-color: var(--mark);
+}
+
+.title__error {
+  margin-top: 8px;
+  font-weight: 700;
+}
+
+.calendar__bar {
+  display: flex;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.calendar__bar h2 {
+  margin-right: auto;
+  font: 500 1.375rem/1 var(--numeral), var(--text);
+  font-family: var(--numeral), var(--text);
+}
+
+.turn {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  transition: background-color 0.2s, opacity 0.2s;
+}
+
+.turn svg {
+  width: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.turn[aria-disabled="true"] {
+  opacity: 0.25;
+  cursor: default;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+th,
+td {
+  padding: 0;
+  text-align: center;
+}
+
+.weekday {
+  width: 100%;
+  min-height: 44px;
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+
+.weekday span {
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: 99px;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.is-sunday {
+  color: var(--sunday);
+}
+
+.is-saturday {
+  color: var(--saturday);
+}
+
+.day {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  font: 500 clamp(1.375rem, 6vw, 1.75rem) / 1 var(--numeral);
+  font-variant-numeric: lining-nums;
+}
+
+/* 週の数が変わっても画面が上下しないよう、空の週にも同じ高さを取る */
+td {
+  height: var(--week);
+}
+
+.day[aria-disabled="true"] {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.day[aria-current="date"]::after {
+  content: "";
+  position: absolute;
+  bottom: 15%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  translate: -50% 0;
+}
+
+/* 赤ペンの丸 */
+.day svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: 104%;
+  aspect-ratio: 1;
+  overflow: visible;
+  translate: -50% -50%;
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 7;
+  stroke-linecap: round;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.day[aria-pressed="true"] svg {
+  opacity: 1;
+}
+
+/* ---- 候補の一覧 ---- */
+
+.slip {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 28px max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  background: var(--ink);
+  color: var(--sheet);
+  transition: background-color var(--recolor) ease, color var(--recolor) ease;
+}
+
+.slip__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.slip__head h2 {
+  font-weight: 900;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.slip__head h2:focus {
+  outline: 0;
+}
+
+.slip__count {
+  font: 500 2.75rem/1 var(--numeral);
+  font-variant-numeric: tabular-nums;
+}
+
+.slip__count small {
+  margin-left: 2px;
+  font-size: 1.125rem;
+}
+
+.time legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 0.9375rem;
+}
+
+.time__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.preset {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 45%, transparent);
+  font: 500 1.0625rem/1 var(--numeral), var(--text);
+  font-family: var(--numeral), var(--text);
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.preset[aria-pressed="true"] {
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+.time input,
+.pick input {
+  width: 100%;
+  height: 44px;
+  border: 0;
+  border-bottom: 2px solid color-mix(in srgb, currentColor 45%, transparent);
+  border-radius: 0;
+  background: none;
+}
+
+.time input:focus-visible,
+.pick input:focus-visible {
+  outline: 0;
+  border-bottom: 3px solid currentColor;
+}
+
+.time input::placeholder,
+.pick input::placeholder {
+  color: inherit;
+  opacity: 0.72;
+}
+
+.slip__empty {
+  max-width: 30em;
+  text-wrap: pretty;
+}
+
+.picks {
+  list-style: none;
+}
+
+.pick {
+  display: grid;
+  grid-template-columns: 6.4rem minmax(0, 1fr) 44px 44px;
+  align-items: center;
+  padding-block: 4px;
+}
+
+.pick__date {
+  font: 500 1.375rem/1 var(--numeral), var(--text);
+  font-family: var(--numeral), var(--text);
+  white-space: nowrap;
+}
+
+.pick__date small {
+  margin-left: 5px;
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+
+.pick button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.pick button svg {
+  width: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.slip__foot {
+  position: sticky;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.slip__message {
+  font-weight: 700;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.slip__message:not(:empty) {
+  padding: 10px 16px;
+  border-radius: 22px;
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.post {
+  flex: none;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  background: var(--mark);
+  color: var(--on-mark);
+  font-weight: 900;
+  font-size: 1.0625rem;
+  pointer-events: auto;
+  transition: background-color var(--recolor) ease, scale 0.35s var(--settle);
+}
+
+.post:focus-visible {
+  outline-color: var(--sheet);
+  box-shadow: 0 0 0 3px var(--ink);
+}
+
+.post:active {
+  scale: 0.94;
+}
+
+.post[aria-disabled="true"] {
+  cursor: progress;
+}
+
+.peek {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px max(20px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  background: var(--ink);
+  color: var(--sheet);
+  font-weight: 900;
+  font-size: 1.125rem;
+  text-align: left;
+  transition: background-color var(--recolor) ease, color var(--recolor) ease;
+}
+
+.peek:focus-visible {
+  outline-offset: -6px;
+}
+
+.peek .slip__count {
+  flex: none;
+  font-size: 2rem;
+}
+
+/* ---- 投稿後 ---- */
+
+.finale {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 32px 20px;
+  background: var(--mark);
+  color: var(--on-mark);
+  text-align: center;
+}
+
+.finale__body {
+  display: grid;
+  justify-items: center;
+  gap: 28px;
+  max-width: 100%;
+}
+
+.finale__name {
+  position: relative;
+  display: grid;
+  place-items: center;
+  max-width: min(86vw, 900px);
+  padding: clamp(48px, 9vw, 96px) clamp(44px, 10vw, 128px);
+}
+
+.finale__name svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+
+.finale h2 {
+  font-weight: 900;
+  font-size: clamp(1.75rem, 6vw, 4rem);
+  line-height: 1.3;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  outline: 0;
+}
+
+.finale p {
+  font-weight: 700;
+  font-size: 1.125rem;
+  white-space: pre-line;
+  text-wrap: balance;
+  word-break: auto-phrase;
+}
+
+.finale__link {
+  display: inline-grid;
+  place-items: center;
+  min-height: 56px;
+  padding: 0 32px;
+  border-radius: 99px;
+  background: var(--on-mark);
+  color: var(--mark);
+  font-weight: 900;
+  font-size: 1.0625rem;
+  text-decoration: none;
+}
+
+.finale__link:focus-visible {
+  outline-color: var(--on-mark);
+}
+
+@media (hover: hover) {
+  .turn:not([aria-disabled="true"]):hover {
+    background: color-mix(in srgb, currentColor 14%, transparent);
+  }
+
+  .weekday:hover span {
+    background: currentColor;
+  }
+
+  .weekday:hover b {
+    color: var(--sheet);
+  }
+
+  .day:not([aria-disabled="true"], [aria-pressed="true"]):hover svg {
+    opacity: 0.3;
+  }
+
+  .preset:not([aria-pressed="true"]):hover,
+  .pick button:hover {
+    background: color-mix(in srgb, currentColor 18%, transparent);
+  }
+
+  .post:hover {
+    scale: 1.06;
+  }
+}
+
+.weekday b {
+  font-weight: inherit;
+}
+
+/* ---- 広い画面：絵・暦・候補を一枚に並べる ---- */
+
+@media (min-width: 720px) {
+  .sheet {
+    padding-inline: 40px;
+  }
+
+  .slip {
+    padding-inline: 40px;
+  }
+
+  .poster__month {
+    left: 40px;
+  }
+
+  :root {
+    --week: 62px;
+  }
+}
+
+@media (min-width: 1080px) {
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(460px, 1.12fr) minmax(340px, 0.72fr);
+    /* 候補が増えても段を伸ばさず、一覧の中でスクロールさせる */
+    grid-template-rows: minmax(0, 1fr);
+    height: 100dvh;
+    min-height: 700px;
+  }
+
+  .poster {
+    height: auto;
+  }
+
+  .poster__month {
+    top: 32px;
+    left: 24px;
+    translate: none;
+    font-size: min(37vh, 26vw);
+  }
+
+  .poster__art {
+    right: 0;
+    width: 100%;
+  }
+
+  .poster__name {
+    display: block;
+    top: 32px;
+    font-size: 1.25rem;
+  }
+
+  .sheet {
+    gap: 4vh;
+    padding: 36px clamp(32px, 3.4vw, 64px) 28px;
+  }
+
+  .calendar {
+    margin-top: auto;
+  }
+
+  .title input {
+    font-size: clamp(2.25rem, 3.6vw, 3.5rem);
+  }
+
+  :root {
+    --week: clamp(54px, 9vh, 92px);
+  }
+
+  .day {
+    font-size: clamp(1.5rem, 3.3vh, 2.125rem);
+  }
+
+  .slip {
+    padding: 36px clamp(24px, 2vw, 36px) 28px;
+  }
+
+  .picks {
+    flex: 1;
+    min-height: 0;
+    margin-inline: -8px;
+    padding-inline: 8px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: currentColor transparent;
+  }
+
+  .slip__foot {
+    position: static;
+    margin-top: auto;
+  }
+
+  .peek {
+    display: none;
+  }
+
+  .slip__message {
+    margin-right: auto;
+  }
+
+  .slip__message:not(:empty) {
+    padding: 0;
+    background: none;
+    color: inherit;
+    box-shadow: none;
+  }
+
+  .post {
+    width: 128px;
+    height: 128px;
+    font-size: 1.25rem;
+  }
+}
+
+/* ---- 動き。動きを減らす設定では、最終状態だけを見せる ---- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .poster__art circle {
+    transition: cx 1.1s var(--swing), cy 1.1s var(--swing), r 1.1s var(--swing), fill 0.9s ease;
+    transition-delay: calc(var(--i) * 14ms);
+  }
+
+  .is-turning .poster__month,
+  .is-turning .poster__name {
+    animation: rise 0.8s var(--settle) both;
+  }
+
+  .is-turning tbody {
+    animation: turn 0.5s var(--settle) both;
+  }
+
+  .day.is-drawn svg {
+    animation: draw 0.5s cubic-bezier(0.5, 0, 0.2, 1) backwards;
+  }
+
+  .pick {
+    transition: opacity 0.35s ease, translate 0.5s var(--settle);
+
+    @starting-style {
+      opacity: 0;
+      translate: 28px 0;
+    }
+  }
+
+  .slip__count.is-full {
+    animation: refuse 0.4s ease;
+  }
+
+  .post.is-posting span {
+    animation: wait 1s ease-in-out infinite alternate;
+  }
+
+  .finale.is-opening {
+    animation: open 0.9s var(--swing) both;
+  }
+
+  .finale.is-opening .finale__name path {
+    animation: draw 0.9s 0.65s cubic-bezier(0.5, 0, 0.2, 1) backwards;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12%);
+  }
+}
+
+@keyframes turn {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--direction, 1) * 36px));
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes refuse {
+  25% {
+    transform: translateX(-7px);
+  }
+  75% {
+    transform: translateX(7px);
+  }
+}
+
+@keyframes wait {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@keyframes open {
+  from {
+    clip-path: circle(var(--from, 64px) at var(--x, 50%) var(--y, 50%));
+  }
+  to {
+    clip-path: circle(150vmax at var(--x, 50%) var(--y, 50%));
+  }
+}
