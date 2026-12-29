@@ -252,27 +252,6 @@ impl Poll {
         vec![serenity::CreateActionRow::Buttons(buttons)]
     }
 
-    /// 削除の前に、本人にだけ見せる確認
-    fn delete_confirmation(
-        &self,
-        poll_id: serenity::MessageId,
-    ) -> serenity::CreateInteractionResponseMessage {
-        let answers = match self.answers.len() {
-            0 => String::new(),
-            count => format!("{count}人分の回答も消えます。"),
-        };
-        let button = serenity::CreateButton::new(format!("{ID_PREFIX}:confirmdelete:{poll_id}"))
-            .label("削除する")
-            .style(serenity::ButtonStyle::Danger);
-        serenity::CreateInteractionResponseMessage::new()
-            .content(format!(
-                "**{}** を削除しますか？{answers}元には戻せません。\n-# やめるときは、このメッセージを閉じてください。",
-                escape_markdown(&self.title)
-            ))
-            .components(vec![serenity::CreateActionRow::Buttons(vec![button])])
-            .ephemeral(true)
-    }
-
     /// 投稿済みメッセージの埋め込みとボタンから状態を復元する。[`Self::embed`] の逆変換。
     fn parse(embed: &serenity::Embed, rows: &[serenity::ActionRow]) -> Option<Self> {
         let title = unescape_markdown(embed.title.as_deref()?.strip_prefix(TITLE_PREFIX)?);
@@ -410,7 +389,7 @@ enum Action {
     Reopen(UserId),
     /// 投稿の「削除」。確認を出すだけで、まだ消さない
     AskDelete(UserId),
-    ConfirmDelete(serenity::MessageId),
+    ConfirmDelete(serenity::MessageId, UserId),
     Select(Mark, serenity::MessageId),
     All(Mark, serenity::MessageId),
     Withdraw(serenity::MessageId),
@@ -428,12 +407,13 @@ impl Action {
         }
 
         // IDの0はserenity側でpanicするため、ここで弾く
-        let id = parts.next()?.parse::<u64>().ok().filter(|id| *id != 0)?;
+        let mut next_id = || parts.next()?.parse::<u64>().ok().filter(|id| *id != 0);
+        let id = next_id()?;
         match action {
             "close" => Some(Self::Close(UserId::new(id))),
             "reopen" => Some(Self::Reopen(UserId::new(id))),
             "delete" => Some(Self::AskDelete(UserId::new(id))),
-            "confirmdelete" => Some(Self::ConfirmDelete(id.into())),
+            "confirmdelete" => Some(Self::ConfirmDelete(id.into(), UserId::new(next_id()?))),
             "yes" => Some(Self::Select(Mark::Yes, id.into())),
             "maybe" => Some(Self::Select(Mark::Maybe, id.into())),
             "allyes" => Some(Self::All(Mark::Yes, id.into())),
@@ -805,21 +785,54 @@ async fn update_poll(
     Ok(poll)
 }
 
-/// 投稿を消し、消した日程調整を返す。
-/// 確認画面のボタンには投稿のIDしかないので、権限は投稿に書かれた作成者で確かめ直す。
+/// 削除の前に、本人にだけ見せる確認。
+/// 埋め込みを消されるなどして内容を読めない投稿（`poll` が `None`）も、片付けられるようにする。
+fn delete_confirmation(
+    poll: Option<&Poll>,
+    poll_id: serenity::MessageId,
+    owner: UserId,
+) -> serenity::CreateInteractionResponseMessage {
+    let question = match poll {
+        Some(poll) => {
+            let answers = match poll.answers.len() {
+                0 => String::new(),
+                count => format!("{count}人分の回答も消えます。"),
+            };
+            format!(
+                "**{}** を削除しますか？{answers}",
+                escape_markdown(&poll.title)
+            )
+        }
+        None => "この日程調整を削除しますか？回答があれば、一緒に消えます。".to_string(),
+    };
+    let button =
+        serenity::CreateButton::new(format!("{ID_PREFIX}:confirmdelete:{poll_id}:{owner}"))
+            .label("削除する")
+            .style(serenity::ButtonStyle::Danger);
+    serenity::CreateInteractionResponseMessage::new()
+        .content(format!(
+            "{question}元には戻せません。\n-# やめるときは、このメッセージを閉じてください。"
+        ))
+        .components(vec![serenity::CreateActionRow::Buttons(vec![button])])
+        .ephemeral(true)
+}
+
+/// 投稿を消す。内容を読めない投稿も消せるように、作成者はボタンのIDから受け取る。
 async fn delete_poll(
     ctx: &serenity::Context,
     interaction: &serenity::ComponentInteraction,
     message_id: serenity::MessageId,
-) -> Result<Poll, PollError> {
-    let _guard = lock_poll(message_id).await;
-    let channel_id = interaction.channel_id;
-    let poll = Poll::from_message(&ctx.http.get_message(channel_id, message_id).await?)?;
-    if !can_manage(interaction, poll.owner) {
+    owner: UserId,
+) -> Result<(), PollError> {
+    if !can_manage(interaction, owner) {
         return Err(PollError::Forbidden);
     }
-    channel_id.delete_message(&ctx.http, message_id).await?;
-    Ok(poll)
+    let _guard = lock_poll(message_id).await;
+    interaction
+        .channel_id
+        .delete_message(&ctx.http, message_id)
+        .await?;
+    Ok(())
 }
 
 fn can_manage(interaction: &serenity::ComponentInteraction, owner: UserId) -> bool {
@@ -900,31 +913,28 @@ async fn handle_action(
         }
         Action::AskDelete(owner) => {
             let response = if can_manage(interaction, owner) {
-                match Poll::from_message(&interaction.message) {
-                    Ok(poll) => serenity::CreateInteractionResponse::Message(
-                        poll.delete_confirmation(interaction.message.id),
-                    ),
-                    Err(why) => ephemeral(why.message()),
-                }
+                let poll = Poll::from_message(&interaction.message).ok();
+                serenity::CreateInteractionResponse::Message(delete_confirmation(
+                    poll.as_ref(),
+                    interaction.message.id,
+                    owner,
+                ))
             } else {
                 ephemeral(PollError::Forbidden.message())
             };
             return interaction.create_response(ctx, response).await;
         }
-        Action::ConfirmDelete(poll_id) => {
+        Action::ConfirmDelete(poll_id, owner) => {
             interaction
                 .create_response(ctx, serenity::CreateInteractionResponse::Acknowledge)
                 .await?;
-            return match delete_poll(ctx, interaction, poll_id).await {
-                Ok(poll) => {
+            return match delete_poll(ctx, interaction, poll_id, owner).await {
+                Ok(()) => {
                     interaction
                         .edit_response(
                             ctx,
                             serenity::EditInteractionResponse::new()
-                                .content(format!(
-                                    "**{}** を削除しました。",
-                                    escape_markdown(&poll.title)
-                                ))
+                                .content("日程調整を削除しました。")
                                 .components(Vec::new()),
                         )
                         .await?;
@@ -1188,7 +1198,8 @@ mod tests {
     #[test]
     fn deleting_asks_first_and_mentions_lost_answers() {
         let confirmation = |poll: &Poll| {
-            serde_json::to_value(poll.delete_confirmation(serenity::MessageId::new(5))).unwrap()
+            let message = delete_confirmation(Some(poll), serenity::MessageId::new(5), poll.owner);
+            serde_json::to_value(message).unwrap()
         };
         assert_eq!(
             Action::parse("chosei:delete:1"),
@@ -1207,7 +1218,33 @@ mod tests {
         let id = &message["components"][0]["components"][0]["custom_id"];
         assert_eq!(
             Action::parse(id.as_str().unwrap()),
-            Some(Action::ConfirmDelete(serenity::MessageId::new(5)))
+            Some(Action::ConfirmDelete(
+                serenity::MessageId::new(5),
+                UserId::new(1)
+            ))
+        );
+    }
+
+    #[test]
+    fn unreadable_polls_can_still_be_deleted() {
+        // 埋め込みを非表示にされた投稿には、ボタンだけが残る
+        let rows = serde_json::to_value(poll(&["a"]).components()).unwrap();
+        assert!(Poll::parse(
+            &serde_json::from_value(serde_json::json!({})).unwrap(),
+            &serde_json::from_value::<Vec<serenity::ActionRow>>(rows.clone()).unwrap(),
+        )
+        .is_none());
+        let id = rows[0]["components"][2]["custom_id"].as_str().unwrap();
+        let Some(Action::AskDelete(owner)) = Action::parse(id) else {
+            panic!("{id} should ask for deletion");
+        };
+
+        let message = delete_confirmation(None, serenity::MessageId::new(5), owner);
+        let message = serde_json::to_value(message).unwrap();
+        let id = &message["components"][0]["components"][0]["custom_id"];
+        assert_eq!(
+            Action::parse(id.as_str().unwrap()),
+            Some(Action::ConfirmDelete(serenity::MessageId::new(5), owner))
         );
     }
 
@@ -1219,7 +1256,9 @@ mod tests {
             "chosei:close",
             "chosei:close:0",
             "chosei:close:x",
-            "chosei:confirmdelete:0",
+            "chosei:confirmdelete:0:1",
+            "chosei:confirmdelete:5",
+            "chosei:confirmdelete:5:0",
             "chosei:unknown:1",
         ] {
             assert_eq!(Action::parse(id), None, "{id}");
