@@ -480,7 +480,14 @@ td {
   scale: 0.94;
 }
 
-.post[aria-disabled="true"] {
+/* 下を候補が通るので、半透明にはしない */
+.post[aria-disabled="true"]:not(.is-posting) {
+  background: color-mix(in srgb, var(--ink) 80%, var(--sheet));
+  color: color-mix(in srgb, var(--ink) 35%, var(--sheet));
+  cursor: default;
+}
+
+.post.is-posting {
   cursor: progress;
 }
 
@@ -620,7 +627,7 @@ td {
     background: color-mix(in srgb, currentColor 18%, transparent);
   }
 
-  .post:hover {
+  .post:not([aria-disabled="true"]):hover {
     scale: 1.06;
   }
 }
