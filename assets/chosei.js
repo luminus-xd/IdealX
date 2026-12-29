@@ -267,8 +267,12 @@ const state = {
   /** @type {{id: number, date: string, time: string}[]} time が空なら共通の時刻を使う */
   picks: [],
   posting: false,
+  /** 初期値を読み込み終えたか。それまでは下書きを上書きしない */
+  loaded: false,
 };
 let nextId = 1;
+/** カレンダーで外した日の、時刻つきの候補。同じ日を選び直したら戻す */
+const removed = new Map();
 
 const isPicked = (key) => state.picks.some((pick) => pick.date === key);
 const monthIndex = (key) => {
@@ -291,6 +295,7 @@ const labelOf = (pick) => {
 };
 
 const save = () => {
+  if (!state.loaded) return;
   try {
     sessionStorage.setItem(storageKey, JSON.stringify({
       title: $("title").value, time: state.time, picks: state.picks,
@@ -305,6 +310,14 @@ const restore = () => {
     return JSON.parse(sessionStorage.getItem(storageKey));
   } catch {
     return null;
+  }
+};
+
+const discard = () => {
+  try {
+    sessionStorage.removeItem(storageKey);
+  } catch {
+    // 消せなくても投稿は終わっているので、失敗として扱わない
   }
 };
 
@@ -441,6 +454,8 @@ const renderPicks = () => {
   $("count").textContent = state.picks.length;
   $("peek-count").textContent = state.picks.length;
   $("empty").hidden = state.picks.length > 0;
+  $("hint").hidden = state.picks.length === 0;
+  labelPeek();
   for (const preset of $("presets").children) {
     preset.setAttribute("aria-pressed", String(preset.value === state.time.trim()));
   }
@@ -503,7 +518,13 @@ const pickRow = (pick) => {
 
 const say = (message) => {
   $("message").textContent = message;
-  $("peek-label").textContent = message || "候補";
+  labelPeek();
+};
+
+/** 下の帯には、押すと何ができるかを書く。知らせがあるときはそちらを優先する */
+const labelPeek = () => {
+  $("peek-label").textContent = $("message").textContent
+    || (state.picks.length > 0 ? "時刻を決めて投稿へ" : "日付を選んでください");
 };
 
 const update = () => {
@@ -534,14 +555,39 @@ const addPick = (date) => {
   return pick;
 };
 
+/** 日付を候補に入れる。外したときに時刻が付いていた日は、時刻ごと戻す */
+const addDay = (key) => {
+  const before = removed.get(key);
+  const room = MAX_PICKS - state.picks.length;
+  if (!before || room <= 0) return addPick(key) !== null;
+  removed.delete(key);
+  state.picks.push(...before.slice(0, room));
+  return before.length <= room;
+};
+
+const removeDays = (keys, name) => {
+  let hadTimes = false;
+  for (const key of keys) {
+    const picks = state.picks.filter((pick) => pick.date === key);
+    if (picks.length > 1 || picks.some((pick) => pick.time.trim())) {
+      removed.set(key, picks);
+      hadTimes = true;
+    }
+  }
+  state.picks = state.picks.filter((pick) => !keys.includes(pick.date));
+  update();
+  if (hadTimes) say(`${name}を外しました。選び直すと、時刻も戻ります。`);
+};
+
 const toggleDay = (key) => {
   if (key < state.today) return;
   if (isPicked(key)) {
-    state.picks = state.picks.filter((pick) => pick.date !== key);
-  } else if (!addPick(key)) {
+    removeDays([key], dateParts(key).day);
     return;
   }
+  const complete = addDay(key);
   update();
+  if (!complete) refuse();
 };
 
 const toggleWeekday = (weekday) => {
@@ -549,11 +595,10 @@ const toggleWeekday = (weekday) => {
     .filter((key) => key >= state.today && fromKey(key).getUTCDay() === weekday);
   if (keys.length === 0) return;
   if (keys.every(isPicked)) {
-    state.picks = state.picks.filter((pick) => !keys.includes(pick.date));
-    update();
+    removeDays(keys, `${WEEKDAYS[weekday]}曜日`);
     return;
   }
-  const complete = keys.filter((key) => !isPicked(key)).every((key) => addPick(key));
+  const complete = keys.filter((key) => !isPicked(key)).every(addDay);
   update();
   if (!complete) refuse();
 };
@@ -664,7 +709,7 @@ const showFinale = ({ title, text, url = "", retry = false, from = null }) => {
 
 const showExpired = () => showFinale({
   title: "リンクの期限切れ",
-  text: "1回使ったか、1時間が過ぎたリンクです。\nDiscordで /chosei をもう一度実行してください。",
+  text: "1回使ったか、1時間が過ぎたリンクです。\nDiscordで /chousei をもう一度実行してください。",
 });
 
 const markTitle = (invalid) => {
@@ -700,7 +745,7 @@ const submit = async () => {
   say("");
   try {
     const { url } = await request("/api/chosei/create", { token, title, candidates });
-    sessionStorage.removeItem(storageKey);
+    discard();
     showFinale({ title, text: "チャンネルに投稿しました。", url, from: button });
   } catch (error) {
     if (error.status === 404) showExpired();
@@ -788,8 +833,6 @@ const setup = () => {
 };
 
 const start = async () => {
-  // 最初の描画でも下書きを保存するので、前回の内容は先に読んでおく
-  const saved = restore();
   setup();
   showMonth(monthIndex(state.today));
   renderPicks();
@@ -801,11 +844,13 @@ const start = async () => {
   try {
     const session = await request("/api/chosei/session", { token });
     state.today = session.today;
+    const saved = restore();
     state.time = saved?.time ?? session.time;
     state.picks = (saved?.picks ?? []).filter((pick) => pick.date >= state.today);
     nextId = Math.max(0, ...state.picks.map((pick) => pick.id)) + 1;
     $("title").value = saved?.title ?? session.title;
     $("time").value = state.time;
+    state.loaded = true;
     showMonth(monthIndex(session.start), session.start);
     update();
   } catch (error) {

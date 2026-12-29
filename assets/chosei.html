@@ -40,6 +40,7 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg>
             </button>
           </div>
+          <p class="calendar__hint">曜日を押すと、その曜日をまとめて選べます。</p>
           <table aria-labelledby="month-label">
             <thead><tr id="weekdays"></tr></thead>
             <tbody id="days"></tbody>
@@ -54,13 +55,14 @@
         </div>
 
         <fieldset class="time">
-          <legend>みんな同じ時刻にする</legend>
+          <legend>すべての候補に同じ時刻をつける</legend>
           <div class="time__presets" id="presets"></div>
           <label class="visually-hidden" for="time">すべての候補に付ける時刻</label>
           <input id="time" type="text" maxlength="20" placeholder="19:30〜 や 夜 など自由に" autocomplete="off" enterkeyhint="done">
         </fieldset>
 
-        <p class="slip__empty" id="empty">カレンダーの日付を押すと、ここに並びます。曜日を押すと、その月の同じ曜日をまとめて選べます。</p>
+        <p class="slip__empty" id="empty">カレンダーの日付を押すと、ここに並びます。</p>
+        <p class="slip__hint" id="hint" hidden>＋ を押すと、同じ日に別の時刻も足せます。</p>
         <ol class="picks" id="picks" role="list"></ol>
 
         <div class="slip__foot">
@@ -71,8 +73,9 @@
 
       <!-- 狭い画面で暦を見ている間、下からのぞく候補の紙 -->
       <button class="peek" id="peek" type="button" hidden>
-        <span id="peek-label">候補</span>
+        <span id="peek-label"></span>
         <span class="slip__count"><span id="peek-count">0</span><small>/10</small></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 9 8 8 8-8"/></svg>
       </button>
     </main>
 
