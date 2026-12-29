@@ -24,6 +24,7 @@ Anthropic Claude APIと連携して、メンションや特定のフォーラム
 | `/translate [言語] [テキスト]` | テキストを指定言語に翻訳 |
 | `/nightlord [公開]` | プルダウンで夜の王候補を逆引き（既定は本人のみ、公開時は全員操作可） |
 | `/nightslot [dlc] [重複]` | 2〜3人を選び、キャラをスロットで割り当て（既定はDLC込み・重複なし） |
+| `/chosei [イベント名] [開始日] [時刻]` | 調整さん風の日程調整。候補（10個まで）への⭕🔺❌を集めて集計（50人まで） |
 | `/clear` | チャンネルの会話コンテキストをリセット |
 | `/overlay start` | このチャンネルで配信コメント表示を開始 |
 | `/overlay status` | セッション状態を確認 |
@@ -32,6 +33,17 @@ Anthropic Claude APIと連携して、メンションや特定のフォーラム
 | `/overlay test` | OBSへテストコメントを表示 |
 | `/overlay rotate` | OBS表示URLをローテーション |
 | `/overlay end` | セッションを終了してURLを失効 |
+
+**日程調整（`/chosei`）**
+- 実行すると本人にだけ「カレンダーを開く」ボタンが届き、ブラウザのカレンダーで日付に丸をつけて作成する
+  - 曜日を押すとその月の同じ曜日をまとめて選択。時刻は全候補共通でも、候補ごとでも指定できる
+  - `開始日`（補完から選択、省略時は翌日）の月が開き、`イベント名` と `時刻` は初期値になる
+  - リンクは実行した人専用で、1時間以内に1回だけ使える。リンクを知っている人は本人として投稿できるので、共有しないこと
+- 公開URLを設定していない環境では、ページの代わりにDiscordの入力フォームが開く（この場合 `イベント名` は必須）
+- 「回答する」を押すと本人にだけ見えるパネルが開き、選んだ内容がすぐ投稿に反映される
+- 締め切りと再開は、作成者か「メッセージの管理」権限を持つ人だけが可能
+- 回答は投稿したメッセージ自体に保存するため、DBは不要で再デプロイしても消えない
+- Botに「チャンネルを見る」「メッセージを送信」「メッセージ履歴を読む」「埋め込みリンク」の権限が必要
 
 **その他**
 - `ぬるぽ` → `ガッ`
@@ -74,6 +86,9 @@ export OVERLAY_SESSION_TTL_MINUTES="480"
 export ARTIFACT_ENABLED="true"
 export ARTIFACT_PUBLIC_BASE_URL="https://your-service.example.com"  # 省略時は OVERLAY_PUBLIC_BASE_URL
 export ARTIFACT_TTL_HOURS="24"
+
+# 日程調整の作成ページ（省略時は ARTIFACT_PUBLIC_BASE_URL、OVERLAY_PUBLIC_BASE_URL の順に使う）
+export CHOSEI_PUBLIC_BASE_URL="https://your-service.example.com"
 export PORT="3000"
 cargo run
 ```
@@ -96,6 +111,7 @@ cargo run
    - `ARTIFACT_ENABLED=true`（アーティファクトを利用する場合）
    - `ARTIFACT_PUBLIC_BASE_URL`（任意、RailwayのHTTPS公開オリジン。省略時は `OVERLAY_PUBLIC_BASE_URL`）
    - `ARTIFACT_TTL_HOURS`（任意、既定24）
+   - `CHOSEI_PUBLIC_BASE_URL`（任意、RailwayのHTTPS公開オリジン。省略時は `ARTIFACT_PUBLIC_BASE_URL`、`OVERLAY_PUBLIC_BASE_URL` の順に使う）
 3. `git push` するだけで自動デプロイ
 
 ### アーティファクトについて
@@ -117,6 +133,9 @@ cargo fmt
 
 # Lint
 cargo clippy
+
+# 日程調整の作成ページをDiscordなしで開く（表示されたURLをブラウザで開く。投稿内容は端末に出る）
+cargo test chosei_preview -- --ignored --nocapture
 ```
 
 ## 技術スタック

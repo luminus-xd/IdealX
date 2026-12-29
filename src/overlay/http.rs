@@ -45,18 +45,30 @@ pub async fn serve(
     listener: tokio::net::TcpListener,
     hub: Arc<OverlayHub>,
     artifacts: Option<Arc<ArtifactStore>>,
+    chosei: Option<Router>,
     shutdown: CancellationToken,
 ) -> anyhow::Result<()> {
+    axum::serve(listener, app(hub, artifacts, chosei))
+        .with_graceful_shutdown(shutdown.cancelled_owned())
+        .await?;
+    Ok(())
+}
+
+/// 各機能のルートをまとめる
+fn app(
+    hub: Arc<OverlayHub>,
+    artifacts: Option<Arc<ArtifactStore>>,
+    chosei: Option<Router>,
+) -> Router {
     let mut app = router(hub);
     if let Some(store) = artifacts {
         // アーティファクトは独自の CSP を持つので、オーバーレイ用ヘッダー層の外側で合流させる
         app = app.merge(crate::artifact::http::router(store));
     }
-
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown.cancelled_owned())
-        .await?;
-    Ok(())
+    if let Some(chosei) = chosei {
+        app = app.merge(chosei);
+    }
+    app
 }
 
 fn router(hub: Arc<OverlayHub>) -> Router {
@@ -317,6 +329,38 @@ mod tests {
         assert!(!html.contains(&credentials.capability));
         assert!(!html.contains("discord_message_id"));
         assert!(html.contains("/assets/overlay.js"));
+    }
+
+    #[tokio::test]
+    async fn merged_features_keep_their_own_csp() {
+        use crate::chosei::{
+            http::{router as chosei_router, DiscordPublisher},
+            store::{DraftStore, DRAFT_TTL},
+        };
+
+        let publisher = DiscordPublisher(Arc::new(poise::serenity_prelude::Http::new("")));
+        let chosei = chosei_router(
+            Arc::new(DraftStore::new("https://bot.example.com", DRAFT_TTL)),
+            Arc::new(publisher),
+        );
+        let artifacts = Arc::new(ArtifactStore::new(
+            "https://bot.example.com",
+            Duration::from_secs(60),
+        ));
+        let app = app(test_hub(), Some(artifacts), Some(chosei));
+
+        for (uri, allows_fonts) in [("/chosei", true), ("/healthz", false)] {
+            let response = app
+                .clone()
+                .oneshot(Request::get(uri).body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK, "{uri}");
+            let csp = response.headers()[header::CONTENT_SECURITY_POLICY]
+                .to_str()
+                .unwrap();
+            assert_eq!(csp.contains("fonts.googleapis.com"), allows_fonts, "{uri}");
+        }
     }
 
     #[tokio::test]
