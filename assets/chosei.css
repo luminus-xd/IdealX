@@ -182,6 +182,11 @@ h1 {
   font-family: var(--numeral), var(--text);
 }
 
+.calendar__hint {
+  margin-bottom: 4px;
+  font-size: 0.8125rem;
+}
+
 .turn {
   display: grid;
   place-items: center;
@@ -503,7 +508,18 @@ td {
 
 .peek .slip__count {
   flex: none;
+  margin-left: auto;
   font-size: 2rem;
+}
+
+.peek svg {
+  flex: none;
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* ---- 投稿後 ---- */
