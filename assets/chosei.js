@@ -456,6 +456,7 @@ const renderPicks = () => {
   $("empty").hidden = state.picks.length > 0;
   $("hint").hidden = state.picks.length === 0;
   labelPeek();
+  syncPost();
   for (const preset of $("presets").children) {
     preset.setAttribute("aria-pressed", String(preset.value === state.time.trim()));
   }
@@ -525,6 +526,14 @@ const say = (message) => {
 const labelPeek = () => {
   $("peek-label").textContent = $("message").textContent
     || (state.picks.length > 0 ? "時刻を決めて投稿へ" : "日付を選んでください");
+};
+
+/** 投稿できる状態かどうかを、ボタンの見た目と読み上げに反映する */
+const syncPost = () => {
+  const ready = $("title").value.trim() !== "" && state.picks.length > 0;
+  $("post").classList.toggle("is-posting", state.posting);
+  // disabledにすると押しても理由が分からないので、押せるままにして足りない所へ案内する
+  $("post").setAttribute("aria-disabled", String(state.posting || !ready));
 };
 
 const update = () => {
@@ -708,8 +717,8 @@ const showFinale = ({ title, text, url = "", retry = false, from = null }) => {
 };
 
 const showExpired = () => showFinale({
-  title: "リンクの期限切れ",
-  text: "1回使ったか、1時間が過ぎたリンクです。\nDiscordで /chousei をもう一度実行してください。",
+  title: "使えないリンク",
+  text: "投稿に使ったか、1時間が過ぎたか、\nBotの更新で無効になったリンクです。\nDiscordで /chousei をもう一度実行してください。",
 });
 
 const markTitle = (invalid) => {
@@ -740,8 +749,7 @@ const submit = async () => {
 
   const button = $("post");
   state.posting = true;
-  button.classList.add("is-posting");
-  button.setAttribute("aria-disabled", "true");
+  syncPost();
   say("");
   try {
     const { url } = await request("/api/chosei/create", { token, title, candidates });
@@ -752,8 +760,7 @@ const submit = async () => {
     else say(messageOf(error));
   } finally {
     state.posting = false;
-    button.classList.remove("is-posting");
-    button.removeAttribute("aria-disabled");
+    syncPost();
   }
 };
 
@@ -801,6 +808,7 @@ const setup = () => {
   });
   $("title").addEventListener("input", () => {
     markTitle(false);
+    syncPost();
     save();
   });
   $("previous").addEventListener("click", () => showMonth(state.year * 12 + state.month - 1));

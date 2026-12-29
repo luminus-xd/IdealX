@@ -117,7 +117,7 @@ fn failure(status: StatusCode, message: impl Into<String>) -> Response {
 fn link_not_found() -> Response {
     failure(
         StatusCode::NOT_FOUND,
-        "このリンクは使用済みか、有効期限が切れています。",
+        "このリンクは使用済みか、期限切れか、Botの更新で無効になっています。",
     )
 }
 
