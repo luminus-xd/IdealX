@@ -384,6 +384,12 @@ td {
   text-wrap: pretty;
 }
 
+.slip__hint {
+  margin-bottom: -12px; /* 下の一覧に寄せる */
+  font-size: 0.8125rem;
+  opacity: 0.8;
+}
+
 .picks {
   list-style: none;
 }

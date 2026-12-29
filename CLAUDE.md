@@ -52,9 +52,9 @@ cargo run
 - `src/main.rs`: Main bot logic, event handlers, and main runtime
 - `src/claude.rs`: Claude API client with message splitting utilities
 - `src/artifact/`: In-memory store and HTTP route for Claude-generated HTML pages ("artifacts")
-- `src/chosei/`: Calendar page that creates `/chosei` polls (one-time links, HTTP API; front end in `assets/chosei.*`)
+- `src/chosei/`: Calendar page that creates `/chousei` polls (one-time links, HTTP API; front end in `assets/chosei.*`)
 - `src/commands/`: Bot slash commands (example: age calculation)
-  - `chosei.rs`: Schedule polls. There is no DB: the poll message itself is the source of truth, so `Poll::embed`/`components` and `Poll::parse` must stay inverse of each other (already-posted polls are parsed too)
+  - `chosei.rs`: Schedule polls. There is no DB: the poll message itself is the source of truth, so `Poll::embed`/`components` and `Poll::parse` must stay inverse of each other (already-posted polls are parsed too). The command is `/chousei`, but code, URLs and button custom_ids say `chosei`; never rename the custom_ids, or already-posted polls stop working
 
 ### Configuration
 - **Environment Variables**: Contains Discord and Claude API tokens, plus target server/channel IDs for auto-response feature
@@ -63,7 +63,7 @@ cargo run
   - `TARGET_SERVER_IDS`: Comma-separated list of Discord server IDs for auto-response
   - `TARGET_FORUM_CHANNEL_IDS`: Comma-separated list of forum channel IDs for auto-response
   - `ARTIFACT_ENABLED` / `ARTIFACT_PUBLIC_BASE_URL` / `ARTIFACT_TTL_HOURS`: Optional. Lets Claude publish standalone HTML pages via the `create_artifact` tool (in-memory, served at `/a/{id}` under a CSP sandbox)
-  - `CHOSEI_PUBLIC_BASE_URL`: Optional. Origin of the `/chosei` page; falls back to `ARTIFACT_PUBLIC_BASE_URL`, then `OVERLAY_PUBLIC_BASE_URL`. Without any of them `/chosei` uses a Discord modal
+  - `CHOSEI_PUBLIC_BASE_URL`: Optional. Origin of the `/chousei` page; falls back to `ARTIFACT_PUBLIC_BASE_URL`, then `OVERLAY_PUBLIC_BASE_URL`. Without any of them `/chousei` uses a Discord modal
 - Auto-response is enabled for specific forum channels defined in `TARGET_FORUM_CHANNEL_IDS`
 
 ## Bot Features

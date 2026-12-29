@@ -19,6 +19,7 @@ use crate::{chosei::store::Draft, Data};
 type Error = Box<dyn std::error::Error + Send + Sync>;
 type ApplicationContext<'a> = poise::ApplicationContext<'a, Data, Error>;
 
+/// 投稿済みのメッセージのボタンに入っているので、コマンド名に合わせて変えない
 const ID_PREFIX: &str = "chosei";
 const TITLE_PREFIX: &str = "📅 ";
 const NUMBERS: [&str; 10] = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"];
@@ -624,7 +625,7 @@ async fn reply_privately(
 }
 
 /// 調整さんのように、候補日への⭕🔺❌を集めて集計します
-#[poise::command(slash_command, guild_only)]
+#[poise::command(slash_command, guild_only, rename = "chousei")]
 pub async fn chosei(
     ctx: ApplicationContext<'_>,
     #[description = "イベント名（例: 新年会）"]
@@ -1212,6 +1213,7 @@ mod tests {
     #[test]
     fn command_and_modal_fit_discord_limits() {
         let command = serde_json::to_value(chosei().create_as_slash_command().unwrap()).unwrap();
+        assert_eq!(command["name"], "chousei");
         assert!(command["description"].as_str().unwrap().chars().count() <= 100);
         assert_eq!(command["options"][0]["name"], "イベント名");
         assert_eq!(command["options"][0]["required"], false);

@@ -441,6 +441,7 @@ const renderPicks = () => {
   $("count").textContent = state.picks.length;
   $("peek-count").textContent = state.picks.length;
   $("empty").hidden = state.picks.length > 0;
+  $("hint").hidden = state.picks.length === 0;
   for (const preset of $("presets").children) {
     preset.setAttribute("aria-pressed", String(preset.value === state.time.trim()));
   }
@@ -664,7 +665,7 @@ const showFinale = ({ title, text, url = "", retry = false, from = null }) => {
 
 const showExpired = () => showFinale({
   title: "リンクの期限切れ",
-  text: "1回使ったか、1時間が過ぎたリンクです。\nDiscordで /chosei をもう一度実行してください。",
+  text: "1回使ったか、1時間が過ぎたリンクです。\nDiscordで /chousei をもう一度実行してください。",
 });
 
 const markTitle = (invalid) => {

@@ -4,7 +4,7 @@ use tracing::warn;
 use url::Url;
 
 /// 作成ページの公開オリジン。専用の値がなければ、ほかのHTTP機能と同じものを使う。
-/// `None` なら作成ページは使わず、`/chosei` はDiscordの入力フォームを開く。
+/// `None` なら作成ページは使わず、`/chousei` はDiscordの入力フォームを開く。
 pub fn public_base_url_from_env() -> Option<String> {
     let (name, value) = [
         "CHOSEI_PUBLIC_BASE_URL",
@@ -19,7 +19,7 @@ pub fn public_base_url_from_env() -> Option<String> {
 
     let origin = https_origin(&value);
     if origin.is_none() {
-        warn!("{name} must be an HTTPS origin; /chosei falls back to the Discord form");
+        warn!("{name} must be an HTTPS origin; /chousei falls back to the Discord form");
     }
     origin
 }

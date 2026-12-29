@@ -11,7 +11,7 @@ use rand::{rngs::OsRng, RngCore};
 pub const DRAFT_TTL: Duration = Duration::from_secs(60 * 60);
 const MAX_DRAFTS: usize = 500;
 
-/// `/chosei` を実行した人と場所、ページの初期値
+/// `/chousei` を実行した人と場所、ページの初期値
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Draft {
     pub owner_id: u64,
